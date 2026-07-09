@@ -1,0 +1,9 @@
+xgboost>=3.2
+scikit-learn>=1.9
+mlflow>=2.19
+pandas
+matplotlib
+joblib
+graphviz
+# Ademas del paquete python `graphviz`, se necesita el binario `dot` del sistema
+# (Graphviz). En Windows: winget install --id Graphviz.Graphviz

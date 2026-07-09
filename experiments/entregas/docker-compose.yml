@@ -1,0 +1,62 @@
+# Dockeriza el ciclo completo del experimento entregas.
+#
+#   docker compose build
+#   docker compose run --rm pipeline     # datos -> eda -> regresion -> xgboost (loguea a MLflow)
+#   docker compose up -d serve           # API + panel en http://localhost:8000
+#
+# Loguea al mlflow-server compartido (../../mlflow-server, UI en :5001). Para operar
+# self-contained (sin ese servidor), usar el profile local-mlflow:
+#   docker compose --profile local-mlflow up -d mlflow serve
+
+services:
+  # Servicio one-shot: corre el pipeline completo de entrenamiento.
+  pipeline:
+    build: .
+    image: entregas-exp
+    working_dir: /app
+    volumes:
+      - .:/app
+    environment:
+      MLFLOW_TRACKING_URI: http://host.docker.internal:5001
+      MLFLOW_EXPERIMENT_NAME: entregas
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    command: ["python", "run_pipeline.py"]
+
+  # API FastAPI: predicción individual/masiva + panel histórico de datos.
+  serve:
+    build: .
+    image: entregas-exp
+    working_dir: /app/serve
+    volumes:
+      - .:/app
+    ports:
+      - "8000:8000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    command: ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000"]
+    restart: unless-stopped
+
+  # OPCIONAL (profile local-mlflow): servidor MLflow propio para operar sin el
+  # servidor compartido. Réplica mínima de ../../mlflow-server. Persiste en ./mlflow-store.
+  mlflow:
+    profiles: ["local-mlflow"]
+    image: entregas-exp
+    working_dir: /app
+    volumes:
+      - ./mlflow-store:/mlflow
+    ports:
+      - "5001:5000"
+    command:
+      - mlflow
+      - server
+      - --host
+      - 0.0.0.0
+      - --port
+      - "5000"
+      - --backend-store-uri
+      - sqlite:////mlflow/mlflow.db
+      - --artifacts-destination
+      - /mlflow/artifacts
+      - --serve-artifacts
+    restart: unless-stopped
