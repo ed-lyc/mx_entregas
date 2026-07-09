@@ -10,13 +10,13 @@ de modo que todas las métricas, parámetros y gráficas quedan en un mismo luga
 MX/
 ├── mlflow-server/          # Servidor MLflow CENTRAL (infraestructura, no es un experimento)
 │                           #   UI/API en http://localhost:5001
+├── hub/                    # Hub: descubre y levanta las apps de serving + MLflow (ver hub/README.md)
 └── experiments/            # Un subdirectorio por experimento (carpeta = experimento)
-    ├── titanic/            # Experimento "titanic": pipeline multi-paso (LogisticRegression)
-    └── wine/               # Experimento "wine": RandomForest sobre dataset Wine
+    └── entregas/           # Experimento "entregas": predicción de retraso en entregas (XGBoost + API)
 ```
 
 **Convención:** el **nombre de la carpeta coincide con el nombre del experimento en MLflow**.
-Cada carpeta de experimento es autónoma (su propio `Dockerfile`, `docker-compose.yml`, código y
+Cada carpeta de experimento es autónoma (su propio código, `Dockerfile`, dependencias y
 README) y se conecta al servidor compartido vía `MLFLOW_TRACKING_URI`.
 
 ## Puesta en marcha
@@ -26,49 +26,42 @@ README) y se conecta al servidor compartido vía `MLFLOW_TRACKING_URI`.
 cd mlflow-server
 docker compose up -d                     # UI: http://localhost:5001
 
-# 2. Ejecutar un experimento (ejemplos)
-cd ../experiments/titanic
-docker compose run --rm pipeline         # pipeline Titanic completo
-
-cd ../wine
-docker compose build
-docker compose run --rm lab python src/experiment.py   # experimento Wine
-# o Jupyter: docker compose up -d lab   ->  http://localhost:8888
+# 2. Levantar el experimento + su app de serving (vía el hub, desde la raíz)
+./.conda/python.exe hub/run.py --only entregas
+# Hub índice: http://127.0.0.1:8080 · API entregas: http://127.0.0.1:8001
 ```
+
+Para ejecutar el experimento paso a paso (generación de datos → EDA → entrenamiento →
+serving) consulta **[`experiments/entregas/README.md`](experiments/entregas/README.md)**.
 
 Todos los experimentos aparecen juntos en **http://localhost:5001** para comparar.
 
 ## Experimentos
 
-| Carpeta | Experimento MLflow | Descripción | Puerto extra |
+| Carpeta | Experimento MLflow | Descripción | Serving |
 |---|---|---|---|
-| `experiments/titanic` | `titanic` | Pipeline multi-paso (descarga → limpieza → entrenamiento) sobre el dataset Titanic con Regresión Logística | — (repo git: `ed-lyc/prb1`) |
-| `experiments/wine` | `wine` | Clasificación del dataset Wine con RandomForest; entorno de análisis con Jupyter | 8888 (Jupyter Lab) |
+| `experiments/entregas` | `entregas` | Clasificación binaria de **retraso en entregas** (distancia, vehículo, hora, clima) con Regresión Logística y XGBoost; API FastAPI con predicción y panel histórico | app en `serve/app.py` (puerto asignado por el hub) |
 
 ## Cómo agregar un experimento nuevo
 
 1. Crear la carpeta `experiments/<nombre>/`.
-2. Copiar la estructura base de un experimento existente:
+2. Copiar la estructura base de un experimento existente (`entregas` como referencia):
    ```
    experiments/<nombre>/
-   ├── Dockerfile
-   ├── docker-compose.yml     # con MLFLOW_TRACKING_URI y MLFLOW_EXPERIMENT_NAME=<nombre>
-   ├── requirements.txt
-   ├── src/                   # código del experimento
+   ├── datos/                 # generación / carga de datos
+   ├── etl/                   # EDA
+   ├── train/                 # entrenamiento (registra en MLflow)
+   ├── serve/app.py           # app FastAPI (el hub la descubre por convención)
    └── README.md              # definición del experimento
    ```
-3. En `docker-compose.yml`, apuntar al servidor compartido:
-   ```yaml
-   environment:
-     MLFLOW_TRACKING_URI: http://host.docker.internal:5001
-     MLFLOW_EXPERIMENT_NAME: <nombre>
-   extra_hosts:
-     - "host.docker.internal:host-gateway"
+3. En el código de entrenamiento, apuntar al servidor compartido y nombrar el experimento:
+   ```python
+   mlflow.set_tracking_uri("http://localhost:5001")
+   mlflow.set_experiment("<nombre>")
    ```
-4. En el código, `mlflow.set_experiment("<nombre>")` y loguear con `mlflow.log_*`.
+4. El hub detecta `experiments/<nombre>/serve/app.py` automáticamente y le asigna puerto en
+   el siguiente arranque (ver [`hub/README.md`](hub/README.md)).
 
 ## Notas
 
 - El servidor y sus datos (base de datos SQLite + artefactos) persisten en `mlflow-server/store/`.
-- El experimento `titanic` es un repositorio git propio (publicado en `ed-lyc/prb1`); el resto del
-  workspace se maneja por separado.
