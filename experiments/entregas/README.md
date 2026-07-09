@@ -28,6 +28,45 @@ el CSV `entregas_candidatos.csv` (histórico auditable del panel de datos).
 
 ---
 
+## Ejecución con Docker
+
+Corre el ciclo completo (datos → EDA → ambos modelos → serving) sin instalar Python
+en el host. Loguea al servidor MLflow compartido (`../../mlflow-server`, UI en
+`http://localhost:5001`) y sirve la API/panel en `http://localhost:8000`.
+
+```bash
+# 1. Servidor MLflow compartido (una vez, desde la raíz del repo)
+cd mlflow-server && docker compose up -d          # UI en http://localhost:5001
+
+# 2. (Opcional) regenerar datos, EDA y re-entrenar ambos modelos
+cd experiments/entregas
+docker compose build
+docker compose run --rm pipeline                  # datos → eda → regresión → xgboost
+
+# 3. Levantar la API + panel de visualización de datos
+docker compose up -d serve                         # http://localhost:8000
+```
+
+**Servicios** (`docker-compose.yml`):
+
+| Servicio | Descripción | Puerto |
+|---|---|---|
+| `pipeline` | One-shot; corre `run_pipeline.py` (todos los pasos, o `--steps a,b`). Loguea a MLflow. | — |
+| `serve` | FastAPI: predicción individual/masiva + panel histórico. | `8000` |
+| `mlflow` | Opcional (`--profile local-mlflow`); MLflow propio para operar sin el servidor compartido. | `5001` |
+
+**Modo self-contained** (sin el `mlflow-server` compartido):
+
+```bash
+docker compose --profile local-mlflow up -d mlflow serve
+docker compose run --rm pipeline
+```
+
+> El paso `rgboost` genera `arbol_decision.png` con Graphviz, ya incluido en la imagen
+> (`apt install graphviz`); no requiere instalar nada en el host.
+
+---
+
 ## Scripts
 
 ### `datos/data.py` — Generación del dataset sintético
