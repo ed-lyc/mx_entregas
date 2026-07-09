@@ -205,3 +205,46 @@ cd etl && ../../../.conda/python.exe eda_sweetviz.py && cd ..
 # 4. Servir el modelo XGBoost
 cd serve && ../../../.conda/python.exe -m uvicorn app:app --port 8000
 ```
+
+---
+
+## Dependencias y comando de ejecución
+
+**Dependencias** (`requirements-docker.txt`): `fastapi`, `uvicorn[standard]`,
+`python-multipart`, `pandas`, `numpy`, `joblib`, `scikit-learn>=1.9`, `xgboost>=3.2`,
+`mlflow>=2.19,<3`, `matplotlib`, `graphviz`, `sweetviz`. Requiere además el binario
+**Graphviz** del sistema (solo para generar `arbol_decision.png`).
+
+**Ejecutar la solución** (la API de serving, que es la entrega principal):
+
+```bash
+# Local (entorno .conda del workspace)
+cd experiments/entregas/serve
+../../../.conda/python.exe -m uvicorn app:app --port 8000      # http://localhost:8000
+
+# Con Docker (docker-compose.yml del experimento)
+cd experiments/entregas
+docker compose build
+docker compose up -d serve        # API + panel en http://localhost:8000
+```
+
+El modelo XGBoost ya viene entrenado en `train/rgboost/model/modelo_xgboost.pkl`, así que
+la API arranca sin necesidad de reentrenar. Para regenerar datos/modelos, ver el
+*Orden de ejecución típico* de arriba.
+
+---
+
+## Cómo funciona y camino a producción
+
+La solución predice si una entrega se **retrasará** a partir de distancia, tipo de vehículo,
+hora y clima. Un dataset sintético con regla conocida alimenta el entrenamiento de dos
+modelos (regresión logística y XGBoost, ambos registrados en MLflow para comparar); el
+XGBoost es el que sirve la API FastAPI. Ante cada predicción de retraso, el servicio emite
+una **alerta**: una recomendación accionable (p.ej. cambiar de vehículo o reprogramar la
+hora) para evitar el retraso, y expone además un panel histórico auditable de las entregas.
+
+**Para llevarla a producción** priorizaría: entrenar con datos **reales** (no sintéticos) y
+versionar el modelo en el Model Registry de MLflow; sustituir los `.pkl` en el repo por
+artefactos servidos desde MLflow; agregar autenticación, validación estricta y rate-limiting
+a la API; monitoreo de *data/model drift* y reentrenamiento programado; y despliegue en
+contenedor con health-checks, logging estructurado y CI/CD.
