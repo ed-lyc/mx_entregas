@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RGBoost - Mantenimiento predictivo</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header>
+    <h1>RGBoost · Mantenimiento predictivo</h1>
+    <div class="sub">Consumo de los modelos XGBoost por tipo de máquina (H / L / M)</div>
+    <nav>
+      <a href="/dashboard/single">Predicción individual</a>
+      <a href="/dashboard/batch">Predicción masiva (CSV)</a>
+      <a href="/docs">API (Swagger)</a>
+    </nav>
+  </header>
+  <main>
+    <div class="card">
+      <h2>Predicción individual (JSON)</h2>
+      <p class="muted">Ingresa los valores de una máquina y obtén la predicción de fallo con su probabilidad.</p>
+      <a href="/dashboard/single"><button>Abrir dashboard individual</button></a>
+    </div>
+    <div class="card">
+      <h2>Predicción masiva (CSV)</h2>
+      <p class="muted">Sube un CSV (formato tipo <code>maq.csv</code>, con columna <code>Type</code>) y predice todas las filas. Cada fila se rutea al modelo de su tipo. Incluye tabla, gráficos y descarga del CSV con resultados.</p>
+      <a href="/dashboard/batch"><button>Abrir dashboard masivo</button></a>
+    </div>
+  </main>
+</body>
+</html>

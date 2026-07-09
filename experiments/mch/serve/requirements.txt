@@ -1,0 +1,8 @@
+fastapi
+uvicorn[standard]
+python-multipart
+jinja2
+pandas
+joblib
+scikit-learn
+xgboost>=3.2

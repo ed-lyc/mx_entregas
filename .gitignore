@@ -1,0 +1,20 @@
+# Entornos (conda / venv)
+.conda/
+.venv/
+venv/
+env/
+
+# Cachés de Python
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Experimento titanic: tiene su propio repositorio (ed-lyc/prb1)
+experiments/titanic/
+
+# Datos persistidos del servidor MLflow (base de datos + artefactos)
+mlflow-server/store/
+
+# Sistema operativo
+.DS_Store
+Thumbs.db

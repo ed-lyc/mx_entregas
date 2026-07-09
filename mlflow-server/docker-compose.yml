@@ -1,0 +1,32 @@
+# Servidor de tracking de MLflow CENTRAL y COMPARTIDO.
+#
+#   docker compose up -d          # levanta el servidor + UI en http://localhost:5001
+#   docker compose logs -f        # ver logs
+#   docker compose down           # detener (los datos persisten en ./store)
+#
+# Backend: SQLite (soporta model registry y comparativas).
+# Artefactos: servidos por el propio servidor (--serve-artifacts), de modo que
+# clientes en otros contenedores suben/descargan artefactos vía HTTP sin necesidad
+# de compartir volúmenes. Todo persiste en ./store (base de datos + artefactos).
+
+services:
+  mlflow-server:
+    build: .
+    container_name: mlflow-server
+    ports:
+      - "5001:5000"          # UI y API en http://localhost:5001
+    volumes:
+      - ./store:/mlflow
+    command:
+      - mlflow
+      - server
+      - --host
+      - 0.0.0.0
+      - --port
+      - "5000"
+      - --backend-store-uri
+      - sqlite:////mlflow/mlflow.db
+      - --artifacts-destination
+      - /mlflow/artifacts
+      - --serve-artifacts
+    restart: unless-stopped

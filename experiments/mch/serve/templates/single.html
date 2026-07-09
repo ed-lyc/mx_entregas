@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Predicción individual · RGBoost</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header>
+    <h1>Predicción individual</h1>
+    <div class="sub">Un registro → predicción de fallo (endpoint <code>POST /predict</code>)</div>
+    <nav>
+      <a href="/">Inicio</a>
+      <a href="/dashboard/single">Individual</a>
+      <a href="/dashboard/batch">Masivo (CSV)</a>
+    </nav>
+  </header>
+  <main>
+    <div class="card">
+      <h2>Datos de la máquina</h2>
+      <form id="form">
+        <div class="form-grid">
+          <div>
+            <label for="type">Tipo de máquina</label>
+            <select id="type" name="type">
+              {% for t in tipos %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+            </select>
+          </div>
+          <div><label for="air_temperature">Air temperature [K]</label>
+            <input type="number" step="any" id="air_temperature" value="298.1"></div>
+          <div><label for="process_temperature">Process temperature [K]</label>
+            <input type="number" step="any" id="process_temperature" value="308.6"></div>
+          <div><label for="rotational_speed">Rotational speed [rpm]</label>
+            <input type="number" step="any" id="rotational_speed" value="1551"></div>
+          <div><label for="torque">Torque [Nm]</label>
+            <input type="number" step="any" id="torque" value="42.8"></div>
+          <div><label for="tool_wear">Tool wear [min]</label>
+            <input type="number" step="any" id="tool_wear" value="108"></div>
+        </div>
+        <button type="submit">Predecir</button>
+      </form>
+      <div class="error" id="error" style="display:none"></div>
+
+      <div class="result" id="result">
+        <div class="row">
+          <span id="badge" class="badge"></span>
+          <span class="muted">Modelo: máquina tipo <b id="r-type"></b></span>
+        </div>
+        <div class="prob-wrap">
+          <div class="row" style="justify-content:space-between">
+            <span class="muted">Probabilidad de fallo</span>
+            <span id="prob-val" style="font-weight:700;font-variant-numeric:tabular-nums"></span>
+          </div>
+          <div class="prob-bar"><div class="prob-fill" id="prob-fill"></div></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const good = getComputedStyle(document.documentElement).getPropertyValue('--good').trim();
+    const critical = getComputedStyle(document.documentElement).getPropertyValue('--critical').trim();
+    const form = document.getElementById('form');
+    const errorEl = document.getElementById('error');
+    const resultEl = document.getElementById('result');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errorEl.style.display = 'none';
+      const body = {
+        type: document.getElementById('type').value,
+        air_temperature: parseFloat(document.getElementById('air_temperature').value),
+        process_temperature: parseFloat(document.getElementById('process_temperature').value),
+        rotational_speed: parseFloat(document.getElementById('rotational_speed').value),
+        torque: parseFloat(document.getElementById('torque').value),
+        tool_wear: parseFloat(document.getElementById('tool_wear').value),
+      };
+      try {
+        const res = await fetch('/predict', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify(body),
+        });
+        if (!res.ok) {
+          const err = await res.json();
+          throw new Error(typeof err.detail === 'string' ? err.detail : JSON.stringify(err.detail));
+        }
+        const data = await res.json();
+        render(data);
+      } catch (err) {
+        errorEl.textContent = 'Error: ' + err.message;
+        errorEl.style.display = 'block';
+        resultEl.style.display = 'none';
+      }
+    });
+
+    function render(d) {
+      const badge = document.getElementById('badge');
+      document.getElementById('r-type').textContent = d.type;
+      const pct = (d.probabilidad * 100).toFixed(1) + '%';
+      if (d.fallo) {
+        badge.className = 'badge fail';
+        badge.textContent = '⚠ Fallo probable';
+      } else {
+        badge.className = 'badge ok';
+        badge.textContent = '✓ Sin fallo';
+      }
+      document.getElementById('prob-val').textContent = pct;
+      const fill = document.getElementById('prob-fill');
+      fill.style.width = (d.probabilidad * 100) + '%';
+      fill.style.background = d.fallo ? critical : good;
+      resultEl.style.display = 'block';
+    }
+  </script>
+</body>
+</html>
