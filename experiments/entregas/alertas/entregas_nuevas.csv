@@ -1,0 +1,13 @@
+distancia_km,vehiculo_tipo,hora_dia,clima
+82.5,furgoneta,18,lluvia
+45.0,moto,15,normal
+55.0,camion,18,lluvia
+12.0,furgoneta,9,normal
+30.0,camion,14,normal
+70.0,camion,10,normal
+25.0,moto,20,lluvia
+5.0,moto,8,normal
+90.0,moto,19,lluvia
+40.5,moto,12,normal
+18.0,furgoneta,21,normal
+61.0,furgoneta,7,normal

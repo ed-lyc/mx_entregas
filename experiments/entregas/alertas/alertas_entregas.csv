@@ -1,0 +1,8 @@
+distancia_km,vehiculo_tipo,hora_dia,clima,probabilidad_retraso,clasificacion,recomendacion
+90.0,moto,19,lluvia,0.9998,ALERTA,Priorizar despacho y contactar al cliente (ruta larga).
+82.5,furgoneta,18,lluvia,0.9992,ALERTA,Priorizar despacho y contactar al cliente (ruta larga).
+70.0,camion,10,normal,0.9971,ALERTA,Priorizar despacho y contactar al cliente (ruta larga).
+61.0,furgoneta,7,normal,0.994,ALERTA,Priorizar despacho y contactar al cliente (ruta larga).
+45.0,moto,15,normal,0.9838,ALERTA,Reasignar a furgoneta o camión (moto en ruta larga).
+55.0,camion,18,lluvia,0.9785,ALERTA,Adelantar la salida fuera de la hora pico con lluvia.
+40.5,moto,12,normal,0.9617,ALERTA,Reasignar a furgoneta o camión (moto en ruta larga).
