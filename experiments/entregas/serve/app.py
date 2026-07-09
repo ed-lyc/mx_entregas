@@ -471,7 +471,7 @@ INDEX_HTML = """<!doctype html>
     .bar-row { display:grid; grid-template-columns:78px 1fr 44px; align-items:center; gap:8px; margin-bottom:6px; }
     .bar-row .lbl { font-size:12px; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     .bar-track { background:#f1f5f9; border-radius:6px; height:16px; overflow:hidden; }
-    .bar-fill { height:100%; border-radius:6px; }
+    .bar-fill { display:block; height:100%; border-radius:6px; }
     .card.retraso .bar-fill { background:var(--bad); }
     .card.atiempo .bar-fill { background:var(--good); }
     .bar-row .val { font-size:12px; color:var(--muted); text-align:right; }
