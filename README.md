@@ -4,6 +4,18 @@ Colección de experimentos de Machine Learning que comparten un **servidor MLflo
 de modo que todas las métricas, parámetros y gráficas quedan en un mismo lugar y se pueden
 **comparar entre experimentos** desde una única UI.
 
+> **Prueba técnica — Analista de Datos.** El experimento **`entregas`** resuelve el caso
+> *"Predicción de retrasos y automatización de alertas"* de punta a punta: preparación y
+> validación de datos, pipeline y entrenamiento (Regresión Logística + XGBoost), API de
+> predicción, automatización de alertas (`alertas_entregas.csv`, regla `prob ≥ 0.70`),
+> documentación, criterio de negocio y el bono de Docker. El mapa completo de cada actividad
+> está en **[`experiments/entregas/README.md` → Cobertura de la prueba técnica](experiments/entregas/README.md#cobertura-de-la-prueba-técnica)**.
+>
+> **Entregables:** datos + modelos ([`train/`](experiments/entregas/train/)), modelos `.pkl`
+> guardados, API reutilizable ([`serve/app.py`](experiments/entregas/serve/app.py)),
+> [`alertas_entregas.csv`](experiments/entregas/alertas/alertas_entregas.csv), READMEs y
+> [`Dockerfile`](experiments/entregas/Dockerfile) / [`requirements-docker.txt`](experiments/entregas/requirements-docker.txt).
+
 ## Estructura
 
 ```

@@ -80,6 +80,18 @@ curl -s http://localhost:8000/predict -H "Content-Type: application/json" \
 }
 ```
 
+> **Mapeo con la prueba técnica (Actividad 3).** El enunciado sugiere un endpoint `/predecir`;
+> aquí se llama `/predict` (mismo contrato). Correspondencia de campos con el formato del
+> enunciado:
+> - `probabilidad` → `probabilidad_retraso`
+> - `estimacion` (`"Se retrasará"` / `"Llega a tiempo"`) → `clasificacion`
+> - `recomendacion.mensaje` → `recomendacion`
+>
+> La clasificación **ALERTA** (regla de negocio `prob ≥ 0.70`) no vive en la API sino en el
+> módulo de alertas ([`../alertas/generar_alertas.py`](../alertas/generar_alertas.py)), que
+> produce `alertas_entregas.csv`. El umbral de la API (`0.5`) y el de alerta (`0.70`) son
+> decisiones distintas a propósito.
+
 ---
 
 ## Validación de entradas
