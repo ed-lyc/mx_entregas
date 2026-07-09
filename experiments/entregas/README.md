@@ -10,6 +10,96 @@ Todo el entrenamiento se registra en **MLflow** (experimento `entregas`,
 
 ---
 
+## Cobertura de la prueba técnica
+
+Esta solución responde a la prueba *"Predicción de retrasos y automatización de alertas"*.
+Mapa de cada actividad y dónde está resuelta:
+
+| # | Actividad | Dónde se resuelve | Evidencia |
+|---|---|---|---|
+| 1 | Datos y validación | [`datos/data.py`](datos/data.py), [`etl/eda_sweetviz.py`](etl/eda_sweetviz.py); validación de entradas en [`serve/app.py`](serve/app.py) (`EntregaInput`, `_validar_limpiar`) | Dataset de 800 filas, EDA HTML, split X/y en train |
+| 2 | Modelo + métricas + `.pkl` | [`train/regresion_log/run.py`](train/regresion_log/run.py) (Regresión Logística) y [`train/rgboost/run.py`](train/rgboost/run.py) (XGBoost) | 5 métricas (accuracy, precision, recall, f1, roc_auc) en MLflow; `model/*.pkl` en cada carpeta |
+| 3 | Predicción reutilizable | [`serve/app.py`](serve/app.py) → `POST /predict` (+ `/predict/batch`) con validación Pydantic | Ejemplo `curl` en [`serve/README.md`](serve/README.md) |
+| 4 | Automatización de alertas | [`alertas/generar_alertas.py`](alertas/generar_alertas.py) → [`alertas/alertas_entregas.csv`](alertas/alertas_entregas.csv) | Regla `prob ≥ 0.70 → ALERTA` + recomendación por caso |
+| 5 | Documentación | Este README + [`serve/README.md`](serve/README.md) + [`etl/README.md`](etl/README.md) | Ejecución, dependencias, supuestos, riesgos |
+| 6 | Criterio de negocio | Sección [Criterio de negocio](#criterio-de-negocio-actividad-6) (abajo) | Qué hacer con alto riesgo, métrica de seguimiento, Python vs Power Automate vs IA generativa |
+| Bono | Docker | [`Dockerfile`](Dockerfile), [`docker-compose.yml`](docker-compose.yml), [`requirements-docker.txt`](requirements-docker.txt) | API + pipeline dockerizados (ver [Ejecución con Docker](#ejecución-con-docker)) |
+
+> **Nota Actividad 3 (formato):** el endpoint se llama `/predict` (equivalente al `/predecir`
+> sugerido). Devuelve `probabilidad` + `estimacion` + `recomendacion`; el mapeo al formato del
+> enunciado es directo: `probabilidad → probabilidad_retraso`, `estimacion → clasificacion`.
+> La regla de **ALERTA (≥0.70)** vive en el módulo de alertas, separada del umbral de
+> clasificación del serving (`0.5`), porque son dos decisiones de negocio distintas.
+
+### Alertas — cómo se ejecuta (Actividad 4)
+
+```bash
+cd experiments/entregas/alertas
+../../../.conda/python.exe generar_alertas.py       # usa entregas_nuevas.csv -> alertas_entregas.csv
+# o dentro de Docker:
+#   docker compose run --rm --entrypoint python pipeline alertas/generar_alertas.py
+```
+
+Procesa el lote [`entregas_nuevas.csv`](alertas/entregas_nuevas.csv), predice con el modelo
+XGBoost, marca **ALERTA** los casos con `probabilidad_retraso ≥ 0.70` y escribe
+`alertas_entregas.csv` solo con esos casos críticos, cada uno con una recomendación accionable
+(reasignar vehículo, adelantar salida o priorizar despacho / contactar cliente).
+
+**Automatización del envío (cómo lo llevaría al día a día):** el `alertas_entregas.csv` es el
+punto de integración. Un job programado (cron / Programador de tareas / GitHub Actions) corre
+`generar_alertas.py` sobre el lote del día y luego:
+- **Correo:** un paso SMTP (`smtplib`) o **Power Automate** que vigila la carpeta/OneDrive y
+  envía el CSV a despacho.
+- **Teams / Slack:** un *incoming webhook* que publica un resumen ("N entregas en alerta") con
+  el archivo adjunto.
+- **Power Automate:** flujo "cuando se crea un archivo en la carpeta → enviar correo + tarjeta
+  a Teams", sin código, ideal para el equipo de operaciones.
+
+### Cómo funciona, riesgos y camino a producción (Actividad 5)
+
+**Cómo funciona (resumen):** `data.py` genera el dataset sintético con una regla de negocio
+conocida; el EDA confirma que `distancia_km` es la variable más determinante. Dos modelos
+(Regresión Logística y XGBoost) se entrenan con split 70/30 estratificado y se registran en
+MLflow con sus métricas y artefactos. El servidor FastAPI carga el XGBoost y expone `/predict`
+(individual y por CSV) más un panel histórico de auditoría. Para operaciones,
+`generar_alertas.py` convierte las predicciones en un `alertas_entregas.csv` accionable con la
+regla `prob ≥ 0.70`. Todo corre en Docker contra un MLflow compartido.
+
+**Qué mejoraría para producción:** datos reales con validación de esquema y monitoreo de
+*data drift*; reentrenamiento y versionado del modelo desde el *registry* de MLflow;
+calibración del umbral según el costo real de un falso positivo vs. un retraso no detectado;
+autenticación y *rate limiting* en la API; y observabilidad (logs estructurados + métricas).
+
+**Riesgos (≥3):**
+1. **Datos incompletos o sucios** — nulos, categorías nuevas (p. ej. un vehículo no visto) o
+   unidades distintas rompen la predicción. Mitigación: validación estricta (ya presente) y
+   alertas de calidad de datos.
+2. **Cambio de comportamiento (drift)** — la relación distancia/clima/retraso cambia con el
+   tiempo; el modelo se degrada en silencio. Mitigación: monitorear métricas y reentrenar.
+3. **Errores de integración** — el job de alertas falla, el CSV no se genera o no se envía y
+   nadie se entera. Mitigación: logs, reintentos y una alerta de "el proceso no corrió".
+4. **Seguridad/monitoreo** — una API sin auth expone predicciones internas. Mitigación:
+   autenticación, control de acceso y trazabilidad.
+
+### Criterio de negocio (Actividad 6)
+
+- **Qué hacer con una entrega de alto riesgo:** actuar *antes* de que salga — reasignar a un
+  vehículo más apropiado, adelantar la salida para esquivar hora pico con lluvia, o priorizar
+  el despacho y avisar al cliente para gestionar expectativas. La recomendación del modelo
+  indica **qué variable accionable** cambia más la probabilidad.
+- **Métrica de seguimiento:** **% de retrasos reales** entre las entregas que se marcaron
+  ALERTA vs. las que no (¿la alerta anticipa el retraso?), junto con **alertas atendidas a
+  tiempo** y **tasa de falsos positivos** (alertas que igual llegaron a tiempo) para no saturar
+  a operaciones.
+- **Reparto de responsabilidades:**
+  - **Python:** datos, modelo, predicción y generación del CSV de alertas (lo de este repo).
+  - **Power Automate:** orquestación *sin código* del envío/notificación y la ruta de
+    aprobación (correo, Teams, registro en SharePoint).
+  - **IA generativa:** redactar el mensaje al cliente o un resumen ejecutivo de las alertas —
+    **siempre** sobre los datos ya calculados y con validación humana antes de enviarse.
+
+---
+
 ## Flujo
 
 ```mermaid
